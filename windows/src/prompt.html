@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+body{margin:0;padding:18px 20px;background:#1e1f22;color:#e6e6e6;font:14px "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;user-select:none}
+#m{margin-bottom:10px;white-space:pre-wrap}
+input{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #3a3d44;border-radius:6px;background:#121316;color:#fff;font:inherit;outline:none}
+input:focus{border-color:#4f8cff}
+.b{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+button{padding:6px 18px;border-radius:6px;border:1px solid #3a3d44;background:#2a2c31;color:#e6e6e6;font:inherit;cursor:pointer}
+button.p{background:#3a6df0;border-color:#3a6df0;color:#fff}
+</style></head><body>
+<div id="m"></div><input id="v"><div class="b"><button id="c">取消</button><button id="ok" class="p">确定</button></div>
+<script>
+const q=new URLSearchParams(location.search);
+document.getElementById('m').textContent=q.get('m')||'';
+const v=document.getElementById('v');v.value=q.get('d')||'';v.focus();v.select();
+document.getElementById('ok').onclick=()=>answer(v.value);
+document.getElementById('c').onclick=()=>answer(null);
+addEventListener('keydown',e=>{if(e.key==='Enter')answer(v.value);if(e.key==='Escape')answer(null)});
+</script></body></html>

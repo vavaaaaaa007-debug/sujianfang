@@ -1,0 +1,106 @@
+# 在 GitHub 上一次打包 Mac 版和 Windows 版（两个同时跑）
+# - 手动运行：仓库页面 → Actions → 打包 Mac 和 Windows 版 → Run workflow
+# - 推送 v 开头的标签（比如 v1.2）时自动打包，两个版本都发布到同一个 Release
+name: 打包 Mac 和 Windows 版
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Mac 版
+    runs-on: macos-14
+    permissions:
+      contents: write   # 只在发布 Release 时用到
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      # 第三方 Action 固定到具体提交（防止标签被改指向别的代码）；注释里是对应的版本号
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: 编译
+        env:
+          APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '1.0' }}
+        run: |
+          chmod +x build.sh
+          OUT="$PWD/build/速剪坊.app" ./build.sh
+
+      - name: 压缩成 zip
+        run: |
+          cd build
+          ditto -c -k --keepParent "速剪坊.app" "速剪坊-mac.zip"
+
+      - name: 上传打包结果（在本次运行页面底部下载）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: 速剪坊-mac
+          path: mac/build/速剪坊-mac.zip
+
+      - name: 发布到 Releases（只在推送标签时）
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "速剪坊 $TAG" --notes "Mac 版（Apple 芯片和 Intel 通用）+ Windows 64 位安装包" || true
+          gh release upload "$TAG" "build/速剪坊-mac.zip" --clobber
+
+  windows:
+    name: Windows 版
+    runs-on: windows-latest
+    permissions:
+      contents: write   # 只在发布 Release 时用到
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      # tar 8 要求 Node 22 以上，明确指定版本，不依赖打包机自带的
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # 安装依赖时不运行任何第三方安装脚本（防止依赖包被投毒时在打包机上执行代码）
+      - name: 安装依赖（按 package-lock.json 锁定的版本）
+        run: npm ci --ignore-scripts
+
+      # 官方 FFmpeg 9.1（Gyan 编译版）：版本、下载地址、指纹都写在 scripts/get-ffmpeg.js 里，指纹对不上就停止打包
+      - name: 下载 FFmpeg 并核对指纹
+        run: node scripts/get-ffmpeg.js
+
+      - name: 显示 ffmpeg 版本
+        shell: bash
+        run: vendor/ffmpeg.exe -version | head -1
+
+      - name: 打包安装程序
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: 上传打包结果（在本次运行页面底部下载）
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: 速剪坊-windows
+          path: windows/dist/*.exe
+
+      - name: 发布到 Releases（只在推送标签时）
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "速剪坊 $TAG" --notes "Mac 版（Apple 芯片和 Intel 通用）+ Windows 64 位安装包" || true
+          sleep 5
+          gh release upload "$TAG" dist/*.exe --clobber
