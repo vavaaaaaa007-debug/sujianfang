@@ -14,7 +14,7 @@ permissions:
 jobs:
   mac:
     name: Mac 版
-    runs-on: macos-14
+    runs-on: macos-26
     permissions:
       contents: write   # 只在发布 Release 时用到
     defaults:
